@@ -14,6 +14,8 @@ A public, structured collection of notes, examples, projects, and resources for 
 
 ## Supporting Sections
 
+- [Full-Stack Interview Prep](interview-prep/README.md) lists the syllabus and mock interviews.
+
 - [Roadmap](roadmap/README.md) tracks what to learn and in which order.
 - [Projects](projects/README.md) connects knowledge from multiple learning areas.
 - [Resources](resources/README.md) contains carefully selected books, courses, articles, and tools.
