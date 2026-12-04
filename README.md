@@ -14,7 +14,7 @@ A public, structured collection of notes, examples, projects, and resources for 
 
 ## Supporting Sections
 
-- [Week 2 MongoDB Questions](database/questions/mongodb.md)
+- [MongoDB](database/questions/mongodb.md)
 
 - [Full-Stack Interview Prep](interview-prep/README.md) lists the syllabus and mock interviews.
 

@@ -1,4 +1,4 @@
-# MongoDB Questions
+# MongoDB
 
 **1.** What is MongoDB and what are its main features?
 
