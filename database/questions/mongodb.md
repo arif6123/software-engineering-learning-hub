@@ -52,17 +52,38 @@ Think of a document as one business record. A user document might include a name
 
 **Answer**
 
-A collection groups related documents. They can have different fields unless schema validation requires a specific structure.
+MongoDB stores each record in a collection as a separate BSON document. For example, the `users` collection stores one document per user:
 
-For example, a users collection may contain a user with a phone number and another with only an email. Add validation when the application relies on certain fields being present.
+```javascript
+{ _id: 1, name: "Asha", email: "asha@example.com" }
+{ _id: 2, name: "Rafi", phone: "555-0102" }
+```
+
+Each document has its own `_id`. Asha has an `email` field and Rafi has a `phone` field. Both documents can live in the same collection unless validation requires those fields.
 
 ### 6. Describe what a MongoDB database is.
 
 **Answer**
 
-A database is a named container for collections, such as users and orders in a shop database.
+A database is a named group of collections. For example, a `shop` database can contain a `users` collection for customer records and an `orders` collection for purchases.
 
-In mongosh, use `use shop` to select the database. It is typically created when you first store data in it.
+One MongoDB deployment can host multiple named databases, such as `shop` and `card`. Each database has its own collections, so `shop.users` and `card.users` can both exist and hold separate records.
+
+In `mongosh`, `db` refers to the database currently selected in your shell session:
+
+```javascript
+use shop
+db.getName()              // "shop"
+db.users.find()           // reads shop.users
+
+use card
+db.getName()              // "card"
+db.users.find()           // reads card.users
+
+db.getSiblingDB("shop").users.find() // reads shop.users without switching
+```
+
+Running `use card` selects that name. If the database does not exist yet, MongoDB creates it when you first write data or explicitly create a collection there. Both databases live on the deployment you connected to.
 
 ### 7. What is the default port on which MongoDB listens?
 
@@ -72,13 +93,23 @@ In mongosh, use `use shop` to select the database. It is typically created when 
 
 For local development, a typical connection string is `mongodb://localhost:27017`. Check your deployment configuration if the server uses a different port.
 
-### 8. How does MongoDB provide high availability and disaster recovery?
+### 8. How does MongoDB keep working if a server fails, and how can you recover deleted data?
 
 **Answer**
 
-Replica sets keep copies on multiple servers and can elect a new primary. Backups and tested restores help recover from data loss or accidental deletion.
+**If a server fails, a replica set helps MongoDB resume service.** Imagine three servers. The primary handles writes, and two secondaries copy its changes. If the primary crashes and the two secondaries can still communicate, they have enough votes to elect a new primary. Writes may pause briefly during the election. This is called **high availability**.
 
-Replication also copies accidental changes, such as a deletion. Point-in-time backups can help restore data from before the mistake.
+**If data is lost, a backup lets you recover an earlier copy.** A backup is a copy of the database saved at a particular time and stored separately from the live database. Restoring means loading that saved copy so you can recover the data.
+
+For example, imagine your `shop` database has an `orders` collection:
+
+1. **9:00 AM.** An automatic backup saves a copy of the database.
+2. **10:00 AM.** Someone accidentally deletes `orders`. The secondaries copy the deletion as part of normal replication.
+3. **10:05 AM.** You restore the 9:00 AM backup to a separate database, verify the recovered orders, and copy back what you need. Orders created after 9:00 AM will be missing from that backup.
+
+**Configuring backups** means choosing how often to save a copy, where to store it, and how long to keep it. For example, you might save a backup every night and keep the last seven copies. Test a restore so you know the copies can be used. If **point-in-time recovery** is enabled, you may be able to restore to just before the deletion by replaying recorded changes after the backup.
+
+A replica follows live changes. A backup preserves an earlier version. Both are useful because server failure and data loss are different problems.
 
 ### 9. What are indexes in MongoDB, and why are they used?
 
@@ -146,13 +177,19 @@ Yes. The `$lookup` aggregation stage joins matching documents from another colle
 
 For example, match each order's `userId` with the `_id` field in the users collection. An order with no match gets an empty array.
 
-### 17. How do you limit the number of documents returned by a MongoDB query?
+### 17. If 100 users match your query, how do you get only 10 back?
 
 **Answer**
 
-Use `db.users.find({}).limit(10)`. Add a sort when you need a predictable order.
+Use `.limit(10)` to get **up to 10** matching documents. If only 4 users match, you get 4. All user records stay in the database.
 
-For example, use `db.users.find({}).sort({ _id: 1 }).limit(10)` to get the first ten documents in ascending ID order.
+```javascript
+db.users.find({ status: "active" }).sort({ _id: 1 }).limit(10)
+```
+
+- `find({ status: "active" })` chooses which users can appear.
+- `sort({ _id: 1 })` orders those users by ID from lowest to highest.
+- `limit(10)` returns at most the first 10 users in that order.
 
 ### 18. What is the difference between `find()` and `findOne()` in MongoDB?
 
@@ -180,13 +217,28 @@ For example, `db.users.insertMany([{ name: "Asha" }, { name: "Rafi" }])` inserts
 
 ## Indexes and Aggregation
 
-### 21. Describe a compound index in MongoDB.
+### 21. What changes when a MongoDB index uses two fields instead of one?
 
 **Answer**
 
-A compound index uses multiple fields in order, such as `{ status: 1, createdAt: -1 }`. Field order affects which queries it supports.
+A **compound index** is like a book index with main entries and subentries. An index on `status` alone helps MongoDB jump to entries for paid orders. Add `createdAt` as the second field, and the entries under each status are also arranged by date.
 
-The example index can support a status filter followed by sorting on creation time. It is generally less useful for queries that only filter by creation time.
+```text
+Paid
+  Dec 4 → Order 103
+  Dec 2 → Order 101
+Pending
+  Dec 3 → Order 102
+```
+
+If you ask for the **newest paid order**, MongoDB can go to `Paid` and read the first entry. With an index on `status` alone, MongoDB can find the paid orders quickly but still needs to sort them by date for this query.
+
+```javascript
+db.orders.createIndex({ status: 1, createdAt: -1 })
+db.orders.find({ status: "paid" }).sort({ createdAt: -1 }).limit(1)
+```
+
+Here, `status` is the first lookup key and `createdAt: -1` puts the newest entries first within each status. The arrow in the example points to the actual order document.
 
 ### 22. What is the aggregation pipeline in MongoDB?
 
