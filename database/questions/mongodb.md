@@ -358,9 +358,14 @@ Compare `db.collection.stats().totalIndexSize` with memory and monitor disk read
 
 **Answer**
 
-Write concern controls what acknowledgment a write waits for. In a replica set, `w: 1` waits for the primary and `w: "majority"` waits for majority acknowledgment.
+**Write concern** is a setting that tells MongoDB when it can reply, “Saved.”
 
-Waiting for more members usually gives stronger durability across failures, with a potential increase in write latency.
+Imagine the shop app asks MongoDB to mark order #42 as paid. There are three servers in the replica set. One is the primary, and the other two are secondaries that copy its changes.
+
+- **`w: 1`** means reply “Saved” once the primary has made the change. The secondaries may still be catching up.
+- **`w: "majority"`** means reply “Saved” once a majority has recorded the change. In this example, a majority is two out of three, so the primary and one secondary are enough.
+
+Why wait for the second server? If the primary goes down right after it replies, a secondary already has a copy of the change. Waiting for that copy can make the reply take a little longer.
 
 ### 35. What is a covered query in MongoDB?
 
@@ -374,41 +379,58 @@ For an index on email, a query that filters by email and returns only email can 
 
 **Answer**
 
-MongoDB offers authentication, role-based access, TLS, encryption options, and auditing in supported deployments.
+Imagine an online shop keeps its orders in MongoDB. It can protect those orders in several ways.
 
-Authentication checks identity, roles control permissions, and encryption protects data. Network restrictions can further limit who can reach the server.
+- **Check who is connecting.** MongoDB can check the app's username and password. This is called *authentication*.
+- **Limit what each account can do.** The report app can read orders. The checkout app can also save orders. These permissions come from *roles*.
+- **Keep data private.** Encryption protects orders while they travel over the network or sit in database files.
+- **Limit and track access.** Network rules can let only the shop's servers connect. Where supported, auditing can record actions for later review.
+
+[MongoDB security checklist](https://www.mongodb.com/docs/manual/administration/security-checklist/)
 
 ### 37. How do you enable authentication in MongoDB?
 
 **Answer**
 
-For a self-managed server, create an admin user and enable `security.authorization: enabled` in the server configuration. Give applications their own limited users.
+If you run a single MongoDB server yourself, you can set it up to require a login.
 
-For a self-managed deployment, this setting belongs under `security` in the server configuration. After enabling it, the client must connect with valid database credentials.
+1. Create an administrator account so you can manage database users.
+2. In MongoDB's settings file, set `authorization` to `enabled` under `security`. Restart MongoDB to load the setting. MongoDB now checks who is connecting and what they can do.
+3. Log in as the administrator and create a separate account for the shop app. The app uses its own username and password to connect.
+
+[MongoDB guide to enabling access control](https://www.mongodb.com/docs/manual/tutorial/enable-authentication/)
 
 ### 38. Describe role-based access control in MongoDB.
 
 **Answer**
 
-Roles define which actions a user can perform on which resources. A reporting user might have `read` access to just one database.
+A **role** is a list of actions an account is allowed to take. Say you give the sales report app the `read` role on the shop database.
 
-Use a dedicated account per application and grant only the permissions it needs. For example, a reporting service can read records without editing them.
+When the app asks to see order #42, MongoDB allows it. If it tries to delete the order, MongoDB refuses, even though the app used the right password. The password proves which account is connecting. The role determines what that account can do.
+
+[MongoDB security checklist](https://www.mongodb.com/docs/manual/administration/security-checklist/)
 
 ### 39. Explain how to encrypt MongoDB data.
 
 **Answer**
 
-Use storage encryption for data at rest, TLS for data in transit, and client-side field encryption for selected sensitive fields.
+**Encryption** turns readable data into a form that needs the right key to be read again. The shop can use it in three places.
 
-For example, encrypt backups to protect stored copies and use client-side field encryption for sensitive values that should be encrypted before reaching the database.
+- **On disk.** Encrypt database files and backups so someone who gets a copy needs the key to read it. This is *encryption at rest*.
+- **On the network.** Use TLS to protect messages between the checkout app and MongoDB. This is *encryption in transit*.
+- **In a specific field.** The app can encrypt a sensitive value, such as a customer's tax ID, before sending it. MongoDB stores that value already encrypted. This is *client-side field-level encryption*.
+
+[MongoDB security checklist](https://www.mongodb.com/docs/manual/administration/security-checklist/)
 
 ### 40. Can you set up MongoDB to use TLS/SSL for connections?
 
 **Answer**
 
-Yes. Configure the server certificate and set `net.tls.mode` to `requireTLS`. Configure clients to use TLS and verify the certificate.
+Yes. **TLS** protects the conversation between the shop app and MongoDB, much like HTTPS protects the conversation between your browser and a website. If the app sends “save order #42,” someone watching the network can't read that message. The app also checks MongoDB's **certificate** to make sure it's talking to the server it expected.
 
-TLS protects traffic between the client and server. Use a trusted certificate and keep certificate and hostname verification enabled.
+On a server you manage yourself, configure MongoDB with a trusted certificate and its matching private key. Set `net.tls.mode` to `requireTLS` so every connection must use TLS. Then configure the app to use TLS and check that the certificate is trusted and matches the server name.
+
+[MongoDB guide to setting up TLS](https://www.mongodb.com/docs/manual/tutorial/configure-ssl/)
 
 [MongoDB Database Manual](https://www.mongodb.com/docs/manual/)
 
